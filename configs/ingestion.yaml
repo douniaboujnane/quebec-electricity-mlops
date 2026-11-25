@@ -1,0 +1,7 @@
+ingestion:
+  base_url: https://donnees.hydroquebec.com/api/explore/v2.1/catalog/datasets
+  dataset_id: historique-demande-electricite-quebec
+  dataset_format: parquet
+  lang: fr
+  timezone: UTC
+  raw_data_folder: data/raw
