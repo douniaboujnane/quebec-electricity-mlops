@@ -34,9 +34,6 @@ def test_build_url_config_cle_manquante_leve_keyerror(cle_manquante):
         build_url_config(config)
 
 
-# --- download_dataset : on remplace requests.get par un faux (aucun appel réseau) ---
-
-
 def make_config():
     return {
         "ingestion": {
@@ -56,7 +53,6 @@ class FakeResponse:
         self.content = content
 
     def raise_for_status(self):
-        # Même comportement que requests : erreur si le code HTTP est 4xx ou 5xx
         if self.status_code >= 400:
             raise requests.HTTPError(f"{self.status_code} Server Error")
 
@@ -90,14 +86,9 @@ def test_download_dataset_erreur_serveur_leve_httperror(monkeypatch):
         hq_demand.download_dataset(make_config())
 
 
-# --- save_raw : tmp_path est un dossier temporaire fourni par pytest (on ne touche pas au vrai data/raw) ---
-
-
 def test_save_raw_ecrit_le_fichier_avec_le_bon_nom(tmp_path):
     config = make_config()
-    config["ingestion"]["raw_data_folder"] = str(
-        tmp_path / "data" / "raw"
-    )  # dossier qui n'existe pas encore
+    config["ingestion"]["raw_data_folder"] = str(tmp_path / "data" / "raw")
 
     fichier = hq_demand.save_raw(b"octets du parquet", config)
 

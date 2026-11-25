@@ -1,0 +1,6 @@
+preprocessing:
+  input_path: data/raw/historique-demande-electricite-quebec.parquet
+  output_path: data/processed/demande_propre.parquet
+  start_date: "2019-07-01"
+  interpolation_method: time
+  interpolation_limit: 4

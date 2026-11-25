@@ -1,17 +1,10 @@
 import logging
-from pathlib import Path
 
 import requests
-import yaml
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from src.common import PROJECT_ROOT, load_config, setup_logging
+
 logger = logging.getLogger("ingestion.hq_demand")
-
-
-def load_config(file_path):
-    with open(file=file_path, encoding="utf-8") as f:
-        config = yaml.safe_load(f)
-    return config
 
 
 def build_url_config(config):
@@ -48,12 +41,9 @@ def save_raw(content, config):
 
 
 def main():
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    setup_logging()
     try:
-        config = load_config(PROJECT_ROOT / "configs" / "ingestion.yaml")
+        config = load_config("ingestion")
         r = download_dataset(config)
         fichier = save_raw(r.content, config)
         logger.info("ingestion_fin fichier=%s", fichier)
