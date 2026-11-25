@@ -5,3 +5,4 @@ ingestion:
   lang: fr
   timezone: UTC
   raw_data_folder: data/raw
+  timeout_s: 60
