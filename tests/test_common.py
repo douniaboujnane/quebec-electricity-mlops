@@ -19,3 +19,15 @@ def test_load_config_lit_le_yaml_par_son_nom(tmp_path):
 def test_load_config_lit_les_vraies_configs_du_projet():
     assert "ingestion" in load_config("ingestion")
     assert "preprocessing" in load_config("preprocessing")
+
+
+def test_save_parquet_ecrit_sans_laisser_de_tmp(tmp_path):
+    import pandas as pd
+
+    from src.common import save_parquet
+
+    df = pd.DataFrame({"a": [1, 2]})
+    fichier = save_parquet(df, tmp_path / "sous" / "f.parquet")
+
+    assert pd.read_parquet(fichier)["a"].tolist() == [1, 2]
+    assert list(tmp_path.rglob("*.tmp")) == []

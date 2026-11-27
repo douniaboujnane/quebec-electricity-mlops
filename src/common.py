@@ -16,3 +16,12 @@ def load_config(nom, config_dir=None):
 
 def setup_logging(level=logging.INFO):
     logging.basicConfig(level=level, format=LOG_FORMAT)
+
+
+def save_parquet(df, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    df.to_parquet(tmp)
+    tmp.replace(path)
+    return path

@@ -1,9 +1,8 @@
 import logging
-from pathlib import Path
 
 import pandas as pd
 
-from src.common import PROJECT_ROOT, load_config, setup_logging
+from src.common import PROJECT_ROOT, load_config, save_parquet, setup_logging
 
 logger = logging.getLogger("preprocessing.clean_demand")
 
@@ -45,11 +44,7 @@ def clean(serie, start_date, method="time", limit=4):
 
 
 def save_processed(serie, path):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    serie.to_frame("demande_mw").to_parquet(tmp)
-    tmp.replace(path)
+    path = save_parquet(serie.to_frame("demande_mw"), path)
     logger.info("ecriture_fin fichier=%s lignes=%d", path, len(serie))
     return path
 
