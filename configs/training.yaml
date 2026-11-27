@@ -1,0 +1,18 @@
+training:
+  input_path: data/features/features.parquet
+  cible: demande_mw
+  categorielles: [heure, jour_semaine, mois]
+  numeriques: [ferie, lag_24h, lag_168h]
+  fin_train: "2023-06-30"
+  fin_validation: "2024-06-30"
+  mlflow:
+    tracking_uri: sqlite:///mlflow.db
+    artifacts_dir: mlruns
+    experience: prevision-demande-qc
+    nom_modele: prevision-demande-qc
+  ridge:
+    alpha: 1.0
+  lightgbm:
+    n_estimators: 500
+    learning_rate: 0.05
+    random_state: 42

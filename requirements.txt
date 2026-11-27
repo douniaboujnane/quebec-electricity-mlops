@@ -16,3 +16,5 @@ ruff==0.17.4
 tzdata==2026.6
 urllib3==2.8.0
 holidays==0.109
+scikit-learn==1.9.1
+lightgbm==4.7.0
