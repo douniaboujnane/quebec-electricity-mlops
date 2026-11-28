@@ -1,0 +1,10 @@
+{
+  "nom": "prevision-demande-qc",
+  "alias": "champion",
+  "version": "2",
+  "run_id": "a89a3f0347494e8daa7c4ff33b773613",
+  "modele": "lightgbm",
+  "val_mae": 926.8090105585148,
+  "val_mape": 3.967266133849756,
+  "exporte_le": "2026-11-28T23:58:23+00:00"
+}

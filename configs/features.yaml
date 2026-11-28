@@ -4,4 +4,4 @@ features:
   timezone_locale: America/Toronto
   province: QC
   horizon_heures: 24
-  lags_heures: [24, 168]
+  lags_heures: [24]

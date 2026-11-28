@@ -25,3 +25,9 @@ def save_parquet(df, path):
     df.to_parquet(tmp)
     tmp.replace(path)
     return path
+
+
+def resolve_tracking_uri(uri, racine=PROJECT_ROOT):
+    if uri.startswith("sqlite:///") and not uri.startswith("sqlite:////"):
+        return f"sqlite:///{Path(racine) / uri.removeprefix('sqlite:///')}"
+    return uri

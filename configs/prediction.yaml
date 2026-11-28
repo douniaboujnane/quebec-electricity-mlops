@@ -1,0 +1,7 @@
+prediction:
+  archive_branch: donnees
+  archive_path: data/archive/demande_temps_reel.parquet
+  predictions_path: data/predictions/predictions.parquet
+  model_alias: champion
+  export_dir: models/champion
+  points_par_heure: 4

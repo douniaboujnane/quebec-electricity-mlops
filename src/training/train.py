@@ -13,13 +13,13 @@ from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from src.common import PROJECT_ROOT, load_config, setup_logging
+from src.common import PROJECT_ROOT, load_config, resolve_tracking_uri, setup_logging
 
 logger = logging.getLogger("training.train")
 
 
 class NaifSaisonnier(BaseEstimator, RegressorMixin):
-    def __init__(self, colonne="lag_168h"):
+    def __init__(self, colonne="lag_24h"):
         self.colonne = colonne
 
     def fit(self, X, y=None):
@@ -46,7 +46,7 @@ def build_models(cfg):
         ]
     )
     return {
-        "naif_saisonnier": NaifSaisonnier(),
+        "naif_saisonnier": NaifSaisonnier(colonne=cfg["naif_colonne"]),
         "ridge": Pipeline(
             [("preparation", preparation), ("ridge", Ridge(**cfg["ridge"]))]
         ),
@@ -62,10 +62,7 @@ def evaluate(y_reel, y_pred):
 
 
 def setup_mlflow(cfg_mlflow, racine=PROJECT_ROOT):
-    uri = cfg_mlflow["tracking_uri"]
-    if uri.startswith("sqlite:///") and not uri.startswith("sqlite:////"):
-        uri = f"sqlite:///{racine / uri.removeprefix('sqlite:///')}"
-    mlflow.set_tracking_uri(uri)
+    mlflow.set_tracking_uri(resolve_tracking_uri(cfg_mlflow["tracking_uri"], racine))
     nom = cfg_mlflow["experience"]
     if mlflow.get_experiment_by_name(nom) is None:
         artefacts = (racine / cfg_mlflow["artifacts_dir"]).resolve().as_uri()

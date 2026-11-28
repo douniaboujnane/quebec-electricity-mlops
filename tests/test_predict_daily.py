@@ -1,0 +1,125 @@
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.serving import predict_daily as pdl
+
+TZ = "America/Toronto"
+
+
+def quarts_d_heure(debut_local, fin_local, valeur=1000.0):
+    index = pd.date_range(debut_local, fin_local, freq="15min", tz=TZ).tz_convert("UTC")
+    return pd.DataFrame({"demande_mw": valeur}, index=index.rename("date"))
+
+
+def test_to_hourly_moyenne_les_4_quarts_d_heure_etiquetee_a_la_fin():
+    index = pd.date_range(
+        "2026-11-27 05:15", periods=4, freq="15min", tz="UTC", name="date"
+    )
+    df = pd.DataFrame({"demande_mw": [10.0, 20.0, 30.0, 40.0]}, index=index)
+
+    horaire = pdl.to_hourly(df)
+
+    assert list(horaire.index) == [pd.Timestamp("2026-11-27 06:00", tz="UTC")]
+    assert horaire.iloc[0] == 25.0
+
+
+def test_to_hourly_ignore_une_heure_incomplete():
+    index = pd.date_range(
+        "2026-11-27 05:15", periods=3, freq="15min", tz="UTC", name="date"
+    )
+    df = pd.DataFrame({"demande_mw": [10.0, 20.0, 30.0]}, index=index)
+
+    assert pdl.to_hourly(df).empty
+
+
+def test_heures_du_jour_donne_24_heures_locales_en_utc():
+    heures = pdl.heures_du_jour(date(2026, 11, 28), TZ)
+
+    assert len(heures) == 24
+    assert heures[0] == pd.Timestamp("2026-11-28 05:00", tz="UTC")
+
+
+def test_heures_du_jour_jour_du_recul_de_l_heure_a_25_heures():
+    assert len(pdl.heures_du_jour(date(2026, 11, 1), TZ)) == 25
+
+
+def test_dernier_jour_complet_ignore_la_journee_en_cours():
+    df = quarts_d_heure("2026-11-26 23:15", "2026-11-28 17:30")
+    horaire = pdl.to_hourly(df)
+
+    assert pdl.dernier_jour_complet(horaire, TZ) == date(2026, 11, 27)
+
+
+def test_dernier_jour_complet_sans_journee_complete_leve_valueerror():
+    horaire = pdl.to_hourly(quarts_d_heure("2026-11-28 00:15", "2026-11-28 17:30"))
+
+    with pytest.raises(ValueError):
+        pdl.dernier_jour_complet(horaire, TZ)
+
+
+def test_build_prediction_features_utilise_la_veille_pour_lag_24h():
+    df = quarts_d_heure("2026-11-26 23:15", "2026-11-27 23:00")
+    df["demande_mw"] = np.arange(len(df), dtype=float)
+    horaire = pdl.to_hourly(df)
+
+    X = pdl.build_prediction_features(horaire, date(2026, 11, 28), TZ, "QC")
+
+    assert len(X) == 24
+    assert list(X["heure"]) == list(range(24))
+    assert (
+        X["lag_24h"].iloc[0] == horaire.loc[pd.Timestamp("2026-11-27 05:00", tz="UTC")]
+    )
+
+
+def test_build_prediction_features_veille_incomplete_leve_valueerror():
+    horaire = pdl.to_hourly(quarts_d_heure("2026-11-27 00:15", "2026-11-27 12:00"))
+
+    with pytest.raises(ValueError):
+        pdl.build_prediction_features(horaire, date(2026, 11, 28), TZ, "QC")
+
+
+class ModeleFactice:
+    def predict(self, X):
+        return X["lag_24h"].to_numpy() + 1
+
+
+def test_predict_trace_la_version_et_le_jour_cible():
+    horaire = pdl.to_hourly(
+        quarts_d_heure("2026-11-26 23:15", "2026-11-27 23:00", 500.0)
+    )
+    X = pdl.build_prediction_features(horaire, date(2026, 11, 28), TZ, "QC")
+
+    predictions = pdl.predict(ModeleFactice(), X, ["lag_24h"], "2", date(2026, 11, 28))
+
+    assert (predictions["prediction_mw"] == 501.0).all()
+    assert set(predictions["version_modele"]) == {"2"}
+    assert set(predictions["jour_cible"]) == {"2026-11-28"}
+
+
+def test_merge_predictions_relancer_remplace_sans_doublon():
+    index = pd.date_range(
+        "2026-11-28 05:00", periods=2, freq="h", tz="UTC", name="date"
+    )
+    v1 = pd.DataFrame({"prediction_mw": [1.0, 2.0]}, index=index)
+    v2 = pd.DataFrame({"prediction_mw": [3.0, 4.0]}, index=index)
+
+    resultat = pdl.merge_predictions(v1, v2)
+
+    assert list(resultat["prediction_mw"]) == [3.0, 4.0]
+
+
+def test_evaluate_past_calcule_l_erreur_par_jour():
+    index = pd.date_range(
+        "2026-11-28 05:00", periods=2, freq="h", tz="UTC", name="date"
+    )
+    predictions = pd.DataFrame({"prediction_mw": [110.0, 90.0]}, index=index)
+    reel = pd.Series([100.0, 100.0], index=index)
+
+    resultat = pdl.evaluate_past(predictions, reel, TZ)
+
+    assert resultat.loc[date(2026, 11, 28), "mae_mw"] == pytest.approx(10.0)
+    assert resultat.loc[date(2026, 11, 28), "mape_pct"] == pytest.approx(10.0)
+    assert resultat.loc[date(2026, 11, 28), "heures"] == 2

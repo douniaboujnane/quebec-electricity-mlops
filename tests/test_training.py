@@ -30,7 +30,8 @@ def config(tmp_path):
     return {
         "cible": "demande_mw",
         "categorielles": ["heure", "jour_semaine", "mois"],
-        "numeriques": ["ferie", "lag_24h", "lag_168h"],
+        "numeriques": ["ferie", "lag_24h"],
+        "naif_colonne": "lag_24h",
         "fin_train": "2023-01-31",
         "fin_validation": "2023-02-28",
         "mlflow": {
@@ -56,12 +57,18 @@ def test_split_respecte_l_ordre_du_temps_sans_chevauchement():
     assert val.index.min() == pd.Timestamp("2023-02-01 00:00", tz="UTC")
 
 
-def test_naif_saisonnier_predit_la_demande_d_il_y_a_7_jours():
+def test_naif_saisonnier_predit_la_demande_de_la_veille():
     X = pd.DataFrame({"lag_168h": [100.0, 200.0], "lag_24h": [1.0, 2.0]})
 
-    prediction = tr.NaifSaisonnier().fit(X).predict(X)
+    prediction = tr.NaifSaisonnier(colonne="lag_24h").fit(X).predict(X)
 
-    assert list(prediction) == [100.0, 200.0]
+    assert list(prediction) == [1.0, 2.0]
+
+
+def test_build_models_naif_utilise_la_colonne_de_la_config(tmp_path):
+    modeles = tr.build_models(config(tmp_path))
+
+    assert modeles["naif_saisonnier"].colonne == "lag_24h"
 
 
 def test_evaluate_calcule_mae_et_mape():
