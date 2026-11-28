@@ -1,0 +1,59 @@
+name: Archivage demande temps réel
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archivage
+  cancel-in-progress: false
+
+jobs:
+  archiver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances de l'ingestion
+        run: |
+          grep -E '^(numpy|pandas|pyarrow|python-dateutil|tzdata|PyYAML|requests|urllib3|certifi|charset-normalizer|idna)==' requirements.txt > requirements-archivage.txt
+          pip install -r requirements-archivage.txt
+
+      - name: Récupérer l'archive existante (branche donnees)
+        run: |
+          if git ls-remote --exit-code --heads origin donnees; then
+            git fetch origin donnees
+            git worktree add archive-branch origin/donnees
+            git -C archive-branch switch -C donnees
+          else
+            git worktree add --detach archive-branch
+            git -C archive-branch switch --orphan donnees
+          fi
+          mkdir -p data/archive
+          cp archive-branch/data/archive/*.parquet data/archive/ 2>/dev/null || true
+
+      - name: Archiver
+        run: python -m src.ingestion.hq_realtime
+
+      - name: Commiter l'archive sur la branche donnees
+        run: |
+          mkdir -p archive-branch/data/archive
+          cp data/archive/demande_temps_reel.parquet archive-branch/data/archive/
+          cd archive-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/archive/demande_temps_reel.parquet
+          if git diff --cached --quiet; then
+            echo "Aucune nouvelle donnée"
+          else
+            git commit -m "archive: demande temps réel $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push origin donnees
+          fi
