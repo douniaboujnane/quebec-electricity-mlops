@@ -6,6 +6,7 @@ import mlflow.sklearn
 import pandas as pd
 from lightgbm import LGBMRegressor
 from mlflow import MlflowClient
+from mlflow.exceptions import MlflowException
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import Ridge
@@ -121,17 +122,41 @@ def train_and_log(nom, modele, train, val, cfg):
     }
 
 
+def doit_promouvoir(
+    candidat_nom, candidat_mae, champion_mae, nom_naif="naif_saisonnier"
+):
+    if candidat_nom == nom_naif:
+        return False, "aucun modèle ne bat le naïf"
+    if champion_mae is not None and candidat_mae >= champion_mae:
+        return False, f"pas meilleur que le champion actuel ({champion_mae:.1f} MW)"
+    return True, "meilleur que le naïf et que le champion actuel"
+
+
+def champion_mae(client, nom_modele, alias="champion"):
+    try:
+        version = client.get_model_version_by_alias(nom_modele, alias)
+    except MlflowException:
+        return None
+    return client.get_run(version.run_id).data.metrics.get("val_mae")
+
+
 def register_champion(resultats, nom_modele):
     meilleur = min(resultats, key=lambda r: r["val_mae"])
+    client = MlflowClient()
+    actuel = champion_mae(client, nom_modele)
     version = mlflow.register_model(meilleur["model_uri"], nom_modele)
-    MlflowClient().set_registered_model_alias(nom_modele, "champion", version.version)
+    promu, raison = doit_promouvoir(meilleur["nom"], meilleur["val_mae"], actuel)
+    if promu:
+        client.set_registered_model_alias(nom_modele, "champion", version.version)
     logger.info(
-        "champion modele=%s version=%s val_mae=%.1f",
+        "barriere_qualite modele=%s version=%s val_mae=%.1f promu=%s raison=%s",
         meilleur["nom"],
         version.version,
         meilleur["val_mae"],
+        promu,
+        raison,
     )
-    return meilleur, version.version
+    return meilleur, version.version, promu
 
 
 def run_training(df, cfg, racine=PROJECT_ROOT):
@@ -150,8 +175,13 @@ def main():
     try:
         cfg = load_config("training")["training"]
         df = pd.read_parquet(PROJECT_ROOT / cfg["input_path"])
-        meilleur, version = run_training(df, cfg)
-        logger.info("training_fin champion=%s version=%s", meilleur["nom"], version)
+        meilleur, version, promu = run_training(df, cfg)
+        logger.info(
+            "training_fin meilleur=%s version=%s promu=%s",
+            meilleur["nom"],
+            version,
+            promu,
+        )
     except Exception:
         logger.exception("training_echec")
         raise

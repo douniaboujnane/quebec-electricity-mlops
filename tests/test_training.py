@@ -88,7 +88,7 @@ def test_run_training_enregistre_trois_runs_et_un_champion(tmp_path):
     df = jeu_horaire("2023-01-01", 24 * 70)
     cfg = config(tmp_path)
 
-    meilleur, version = tr.run_training(df, cfg, racine=tmp_path)
+    meilleur, version, promu = tr.run_training(df, cfg, racine=tmp_path)
 
     client = MlflowClient()
     experience = client.get_experiment_by_name("test-experience")
@@ -96,6 +96,38 @@ def test_run_training_enregistre_trois_runs_et_un_champion(tmp_path):
     assert len(runs) == 3
     assert all("val_mae" in r.data.metrics for r in runs)
 
+    assert promu
     champion = client.get_model_version_by_alias("test-modele", "champion")
     assert champion.version == version
     assert meilleur["val_mae"] == min(r.data.metrics["val_mae"] for r in runs)
+
+
+def test_doit_promouvoir_premier_champion():
+    assert tr.doit_promouvoir("lightgbm", 900.0, None)[0]
+
+
+def test_doit_promouvoir_meilleur_que_le_champion():
+    assert tr.doit_promouvoir("lightgbm", 500.0, 900.0)[0]
+
+
+def test_doit_promouvoir_refuse_si_pas_meilleur_que_le_champion():
+    promu, raison = tr.doit_promouvoir("lightgbm", 950.0, 900.0)
+
+    assert not promu
+    assert "champion" in raison
+
+
+def test_doit_promouvoir_refuse_le_naif():
+    assert not tr.doit_promouvoir("naif_saisonnier", 100.0, None)[0]
+
+
+def test_reentrainer_sans_amelioration_garde_l_ancien_champion(tmp_path):
+    df = jeu_horaire("2023-01-01", 24 * 70)
+    cfg = config(tmp_path)
+
+    _, version_1, _ = tr.run_training(df, cfg, racine=tmp_path)
+    _, version_2, promu = tr.run_training(df, cfg, racine=tmp_path)
+
+    assert not promu
+    champion = MlflowClient().get_model_version_by_alias("test-modele", "champion")
+    assert champion.version == version_1 != version_2

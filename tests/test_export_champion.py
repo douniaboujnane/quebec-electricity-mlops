@@ -8,7 +8,7 @@ from tests.test_training import config, jeu_horaire
 def test_export_puis_chargement_donne_le_meme_champion(tmp_path):
     cfg = config(tmp_path)
     df = jeu_horaire("2023-01-01", 24 * 70)
-    meilleur, version = tr.run_training(df, cfg, racine=tmp_path)
+    meilleur, version, _ = tr.run_training(df, cfg, racine=tmp_path)
 
     info = ec.export_champion(
         cfg["mlflow"], "champion", "models/champion", racine=tmp_path

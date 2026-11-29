@@ -17,6 +17,7 @@ from src.common import (
 from src.features.build_features import add_calendar
 from src.ingestion import hq_realtime, meteo
 from src.serving.export_champion import load_exported
+from src.serving.schema import align_to_schema
 
 logger = logging.getLogger("serving.predict_daily")
 
@@ -93,7 +94,8 @@ def model_variables(modele, par_defaut):
 
 def predict(modele, X, variables, version, jour_cible):
     predictions = pd.DataFrame(
-        {"prediction_mw": modele.predict(X[variables])}, index=X.index
+        {"prediction_mw": modele.predict(align_to_schema(modele, X[variables]))},
+        index=X.index,
     )
     predictions["jour_cible"] = str(jour_cible)
     predictions["version_modele"] = str(version)

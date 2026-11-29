@@ -11,6 +11,10 @@ training:
     artifacts_dir: mlruns
     experience: prevision-demande-qc
     nom_modele: prevision-demande-qc
+  barriere:
+    mape_max_pct: 4.0
+    demande_min_mw: 5000
+    demande_max_mw: 50000
   ridge:
     alpha: 1.0
   lightgbm:
