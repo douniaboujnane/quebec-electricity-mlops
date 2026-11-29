@@ -30,3 +30,46 @@ jobs:
 
       - name: Barrière de qualité du modèle déployé
         run: python -m src.serving.check_champion
+
+  image:
+    needs: qualite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire l'image
+        run: docker build -t prevision-demande-qc:ci .
+
+      - name: Démarrer le conteneur
+        run: docker run -d --name api -p 8000:8000 prevision-demande-qc:ci
+
+      - name: Attendre que le conteneur soit healthy
+        run: |
+          for i in $(seq 1 30); do
+            etat=$(docker inspect -f '{{.State.Health.Status}}' api)
+            echo "essai $i : $etat"
+            if [ "$etat" = "healthy" ]; then exit 0; fi
+            if [ "$etat" = "unhealthy" ]; then break; fi
+            sleep 5
+          done
+          docker logs api
+          exit 1
+
+      - name: Vérifier la version du modèle servi
+        run: |
+          attendue=$(jq -r '.version' models/champion/champion.json)
+          servie=$(curl -sf localhost:8000/health | jq -r '.version_modele')
+          echo "attendue=$attendue servie=$servie"
+          test "$attendue" = "$servie"
+
+      - name: Vérifier une prédiction
+        run: |
+          reponse=$(curl -sf -X POST localhost:8000/predict \
+            -H 'Content-Type: application/json' \
+            -d '{"heures":[{"date":"2026-01-15T18:00:00-05:00","lag_24h":30000,"temperature_ponderee":-20}]}')
+          echo "$reponse"
+          echo "$reponse" | jq -e '.previsions[0].prediction_mw > 5000 and .previsions[0].prediction_mw < 50000'
+
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs api || true
