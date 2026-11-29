@@ -5,3 +5,4 @@ features:
   province: QC
   horizon_heures: 24
   lags_heures: [24]
+  meteo_path: data/raw/meteo_historique.parquet

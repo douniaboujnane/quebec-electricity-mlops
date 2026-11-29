@@ -123,3 +123,64 @@ def test_evaluate_past_calcule_l_erreur_par_jour():
     assert resultat.loc[date(2026, 11, 28), "mae_mw"] == pytest.approx(10.0)
     assert resultat.loc[date(2026, 11, 28), "mape_pct"] == pytest.approx(10.0)
     assert resultat.loc[date(2026, 11, 28), "heures"] == 2
+
+
+def test_build_prediction_features_ajoute_la_prevision_meteo():
+    horaire = pdl.to_hourly(quarts_d_heure("2026-11-26 23:15", "2026-11-27 23:00"))
+    heures = pdl.heures_du_jour(date(2026, 11, 28), TZ)
+    temperature = pd.Series(-10.0, index=heures)
+
+    X = pdl.build_prediction_features(
+        horaire, date(2026, 11, 28), TZ, "QC", temperature
+    )
+
+    assert (X["temperature_ponderee"] == -10.0).all()
+
+
+def test_build_prediction_features_meteo_incomplete_leve_valueerror():
+    horaire = pdl.to_hourly(quarts_d_heure("2026-11-26 23:15", "2026-11-27 23:00"))
+    heures = pdl.heures_du_jour(date(2026, 11, 28), TZ)[:12]
+    temperature = pd.Series(-10.0, index=heures)
+
+    with pytest.raises(ValueError):
+        pdl.build_prediction_features(
+            horaire, date(2026, 11, 28), TZ, "QC", temperature
+        )
+
+
+class Schema:
+    def __init__(self, noms):
+        self._noms = noms
+
+    def input_names(self):
+        return self._noms
+
+
+class Metadonnees:
+    def __init__(self, schema):
+        self._schema = schema
+
+    def get_input_schema(self):
+        return self._schema
+
+
+class ModeleAvecSchema:
+    def __init__(self, schema):
+        self.metadata = Metadonnees(schema)
+
+
+def test_model_variables_suit_le_schema_du_modele_et_non_la_config():
+    modele = ModeleAvecSchema(Schema(["heure", "lag_24h"]))
+
+    assert pdl.model_variables(
+        modele, ["heure", "lag_24h", "temperature_ponderee"]
+    ) == [
+        "heure",
+        "lag_24h",
+    ]
+
+
+def test_model_variables_sans_schema_utilise_la_config():
+    modele = ModeleAvecSchema(None)
+
+    assert pdl.model_variables(modele, ["heure"]) == ["heure"]

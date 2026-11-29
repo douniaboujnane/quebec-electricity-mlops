@@ -15,7 +15,7 @@ from src.common import (
     setup_logging,
 )
 from src.features.build_features import add_calendar
-from src.ingestion import hq_realtime
+from src.ingestion import hq_realtime, meteo
 from src.serving.export_champion import load_exported
 
 logger = logging.getLogger("serving.predict_daily")
@@ -69,13 +69,26 @@ def dernier_jour_complet(horaire, timezone_locale):
     raise ValueError("aucune journée complète dans l'archive temps réel")
 
 
-def build_prediction_features(horaire, jour_cible, timezone_locale, province):
+def build_prediction_features(
+    horaire, jour_cible, timezone_locale, province, temperature=None
+):
     heures = heures_du_jour(jour_cible, timezone_locale)
     X = add_calendar(pd.DataFrame(index=heures), timezone_locale, province)
     X["lag_24h"] = horaire.reindex(heures - pd.Timedelta(hours=24)).to_numpy()
     if X["lag_24h"].isna().any():
         raise ValueError(f"lag_24h incomplet pour le {jour_cible}")
+    if temperature is not None:
+        temperature = temperature.copy()
+        temperature.index = pd.DatetimeIndex(temperature.index).as_unit(heures.unit)
+        X["temperature_ponderee"] = temperature.reindex(heures).to_numpy()
+        if X["temperature_ponderee"].isna().any():
+            raise ValueError(f"prévision météo incomplète pour le {jour_cible}")
     return X
+
+
+def model_variables(modele, par_defaut):
+    schema = modele.metadata.get_input_schema()
+    return schema.input_names() if schema is not None else list(par_defaut)
 
 
 def predict(modele, X, variables, version, jour_cible):
@@ -147,12 +160,19 @@ def main(argv=None):
         jour_cible = jour_complet + timedelta(days=1)
         logger.info("jour_complet=%s jour_cible=%s", jour_complet, jour_cible)
 
-        X = build_prediction_features(horaire, jour_cible, tz, province)
         if args.source == "export":
             modele, version = load_exported(cfg["export_dir"])
         else:
             modele, version = load_champion(cfg_tr["mlflow"], cfg["model_alias"])
-        variables = cfg_tr["categorielles"] + cfg_tr["numeriques"]
+        variables = model_variables(
+            modele, cfg_tr["categorielles"] + cfg_tr["numeriques"]
+        )
+        logger.info("variables_modele=%s", variables)
+
+        temperature = None
+        if "temperature_ponderee" in variables:
+            temperature = meteo.download_forecast(load_config("meteo")["meteo"])
+        X = build_prediction_features(horaire, jour_cible, tz, province, temperature)
         nouvelles = predict(modele, X, variables, version, jour_cible)
 
         chemin = PROJECT_ROOT / cfg["predictions_path"]

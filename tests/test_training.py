@@ -15,7 +15,7 @@ def jeu_horaire(debut, n):
         {
             "demande_mw": demande,
             "heure": heure,
-            "jour_semaine": index.dayofweek,
+            "jour_semaine": index.day_of_week,
             "mois": index.month,
             "ferie": 0,
         },

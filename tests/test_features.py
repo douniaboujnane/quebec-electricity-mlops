@@ -89,3 +89,26 @@ def test_build_features_retire_les_168_premieres_heures_sans_nan():
         "lag_24h",
         "lag_168h",
     ]
+
+
+def test_build_features_ajoute_la_temperature_a_la_bonne_heure():
+    df = serie_horaire("2020-01-01 00:00", 30)
+    index = pd.date_range("2020-01-01 00:00", periods=30, freq="h", tz="UTC")
+    meteo = pd.DataFrame(
+        {"temperature_ponderee": [-float(i) for i in range(30)]}, index=index
+    )
+
+    resultat = bf.build_features(df, "America/Toronto", "QC", [24], 24, meteo=meteo)
+
+    assert resultat["temperature_ponderee"].iloc[0] == -24.0
+    assert resultat.isna().sum().sum() == 0
+
+
+def test_build_features_heure_sans_meteo_retiree():
+    df = serie_horaire("2020-01-01 00:00", 30)
+    index = pd.date_range("2020-01-01 00:00", periods=28, freq="h", tz="UTC")
+    meteo = pd.DataFrame({"temperature_ponderee": 0.0}, index=index)
+
+    resultat = bf.build_features(df, "America/Toronto", "QC", [24], 24, meteo=meteo)
+
+    assert len(resultat) == 4

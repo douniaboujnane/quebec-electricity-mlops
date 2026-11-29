@@ -2,7 +2,7 @@ training:
   input_path: data/features/features.parquet
   cible: demande_mw
   categorielles: [heure, jour_semaine, mois]
-  numeriques: [ferie, lag_24h]
+  numeriques: [ferie, lag_24h, temperature_ponderee]
   naif_colonne: lag_24h
   fin_train: "2023-06-30"
   fin_validation: "2024-06-30"

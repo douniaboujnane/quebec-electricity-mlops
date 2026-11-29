@@ -18,7 +18,7 @@ def add_calendar(df, timezone_locale, province):
     df = df.copy()
     heure_locale = df.index.tz_convert(timezone_locale)
     df["heure"] = heure_locale.hour
-    df["jour_semaine"] = heure_locale.dayofweek
+    df["jour_semaine"] = heure_locale.day_of_week
     df["mois"] = heure_locale.month
     annees = range(heure_locale.year.min(), heure_locale.year.max() + 1)
     feries = holidays.Canada(subdiv=province, years=annees)
@@ -38,9 +38,22 @@ def add_lags(df, lags_heures, horizon_heures, colonne="demande_mw"):
     return df
 
 
-def build_features(df, timezone_locale, province, lags_heures, horizon_heures):
+def add_temperature(df, meteo, colonne="temperature_ponderee"):
+    df = df.copy()
+    temperature = meteo[colonne].copy()
+    temperature.index = pd.DatetimeIndex(temperature.index).as_unit("ns")
+    df.index = pd.DatetimeIndex(df.index).as_unit("ns")
+    df[colonne] = temperature.reindex(df.index)
+    return df
+
+
+def build_features(
+    df, timezone_locale, province, lags_heures, horizon_heures, meteo=None
+):
     df = add_calendar(df, timezone_locale, province)
     df = add_lags(df, lags_heures, horizon_heures)
+    if meteo is not None:
+        df = add_temperature(df, meteo)
     avant = len(df)
     df = df.dropna()
     logger.info(
@@ -56,12 +69,16 @@ def main():
     try:
         cfg = load_config("features")["features"]
         df = load_processed(PROJECT_ROOT / cfg["input_path"])
+        meteo = None
+        if cfg.get("meteo_path"):
+            meteo = pd.read_parquet(PROJECT_ROOT / cfg["meteo_path"])
         df = build_features(
             df,
             timezone_locale=cfg["timezone_locale"],
             province=cfg["province"],
             lags_heures=cfg["lags_heures"],
             horizon_heures=cfg["horizon_heures"],
+            meteo=meteo,
         )
         fichier = save_parquet(df, PROJECT_ROOT / cfg["output_path"])
         logger.info("features_fin fichier=%s lignes=%d", fichier, len(df))

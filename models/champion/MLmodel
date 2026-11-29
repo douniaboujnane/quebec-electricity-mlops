@@ -1,4 +1,4 @@
-artifact_path: file:///Users/douniaboujnane/cegep-st-foy/MLops/TP/mlruns/models/m-4ce729be81124041a665e58f14cf6793/artifacts
+artifact_path: file:///Users/douniaboujnane/cegep-st-foy/MLops/TP/mlruns/models/m-e595db4aedcb4f1dbc1bd6d0d466842a/artifacts
 flavors:
   lightgbm:
     code: null
@@ -7,10 +7,10 @@ flavors:
     model_class: lightgbm.sklearn.LGBMRegressor
     serialization_format: skops
     skops_trusted_types:
-    - lightgbm.sklearn.LGBMClassifier
+    - lightgbm.basic.Booster
     - lightgbm.sklearn.LGBMRegressor
     - collections.OrderedDict
-    - lightgbm.basic.Booster
+    - lightgbm.sklearn.LGBMClassifier
   python_function:
     data: model.skops
     env:
@@ -20,11 +20,11 @@ flavors:
     python_version: 3.12.15
 is_signature_from_type_hint: false
 mlflow_version: 3.18.0
-model_id: m-4ce729be81124041a665e58f14cf6793
-model_size_bytes: 1456536
-model_uuid: m-4ce729be81124041a665e58f14cf6793
+model_id: m-e595db4aedcb4f1dbc1bd6d0d466842a
+model_size_bytes: 1468068
+model_uuid: m-e595db4aedcb4f1dbc1bd6d0d466842a
 prompts: null
-run_id: a89a3f0347494e8daa7c4ff33b773613
+run_id: 9bbea0fb8a2941ebb5edf38fce23eef9
 saved_input_example_info:
   artifact_path: input_example.json
   pandas_orient: split
@@ -34,8 +34,9 @@ signature:
   inputs: '[{"type": "integer", "name": "heure", "required": true}, {"type": "integer",
     "name": "jour_semaine", "required": true}, {"type": "integer", "name": "mois",
     "required": true}, {"type": "long", "name": "ferie", "required": true}, {"type":
-    "double", "name": "lag_24h", "required": true}]'
+    "double", "name": "lag_24h", "required": true}, {"type": "double", "name": "temperature_ponderee",
+    "required": true}]'
   outputs: '[{"type": "double", "required": true}]'
   params: null
 type_hint_from_example: false
-utc_time_created: '2026-11-28 23:18:43.911557'
+utc_time_created: '2026-11-29 01:27:35.902498'
