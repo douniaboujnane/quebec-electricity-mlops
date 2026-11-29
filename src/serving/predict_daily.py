@@ -1,7 +1,7 @@
 import argparse
 import logging
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import mlflow
 import pandas as pd
@@ -99,7 +99,7 @@ def predict(modele, X, variables, version, jour_cible):
     )
     predictions["jour_cible"] = str(jour_cible)
     predictions["version_modele"] = str(version)
-    predictions["cree_le"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    predictions["cree_le"] = datetime.now(UTC).isoformat(timespec="seconds")
     return predictions
 
 

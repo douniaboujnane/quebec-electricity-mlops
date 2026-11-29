@@ -1,7 +1,7 @@
 import json
 import logging
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import mlflow
 from mlflow import MlflowClient
@@ -34,7 +34,7 @@ def export_champion(cfg_mlflow, alias, dossier, racine=PROJECT_ROOT):
         "modele": run.data.params.get("modele"),
         "val_mae": run.data.metrics.get("val_mae"),
         "val_mape": run.data.metrics.get("val_mape"),
-        "exporte_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "exporte_le": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     (tmp / FICHIER_INFO).write_text(json.dumps(info, indent=2), encoding="utf-8")
     shutil.rmtree(cible, ignore_errors=True)
