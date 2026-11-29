@@ -105,7 +105,7 @@ def predict(modele, X, variables, version, jour_cible):
 
 def merge_predictions(anciennes, nouvelles):
     combine = pd.concat([anciennes, nouvelles])
-    combine = combine[~combine.index.duplicated(keep="last")]
+    combine = combine[~combine.index.duplicated(keep="first")]
     return combine.sort_index()
 
 

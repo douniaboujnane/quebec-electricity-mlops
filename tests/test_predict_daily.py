@@ -99,7 +99,7 @@ def test_predict_trace_la_version_et_le_jour_cible():
     assert set(predictions["jour_cible"]) == {"2026-11-28"}
 
 
-def test_merge_predictions_relancer_remplace_sans_doublon():
+def test_merge_predictions_ne_remplace_jamais_une_prevision_publiee():
     index = pd.date_range(
         "2026-11-28 05:00", periods=2, freq="h", tz="UTC", name="date"
     )
@@ -108,7 +108,22 @@ def test_merge_predictions_relancer_remplace_sans_doublon():
 
     resultat = pdl.merge_predictions(v1, v2)
 
-    assert list(resultat["prediction_mw"]) == [3.0, 4.0]
+    assert list(resultat["prediction_mw"]) == [1.0, 2.0]
+
+
+def test_merge_predictions_ajoute_un_nouveau_jour():
+    jour_1 = pd.date_range(
+        "2026-11-28 05:00", periods=2, freq="h", tz="UTC", name="date"
+    )
+    jour_2 = pd.date_range(
+        "2026-11-29 05:00", periods=2, freq="h", tz="UTC", name="date"
+    )
+    v1 = pd.DataFrame({"prediction_mw": [1.0, 2.0]}, index=jour_1)
+    v2 = pd.DataFrame({"prediction_mw": [3.0, 4.0]}, index=jour_2)
+
+    resultat = pdl.merge_predictions(v1, v2)
+
+    assert list(resultat["prediction_mw"]) == [1.0, 2.0, 3.0, 4.0]
 
 
 def test_evaluate_past_calcule_l_erreur_par_jour():
