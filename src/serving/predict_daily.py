@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import mlflow
 import pandas as pd
+import requests
 from mlflow import MlflowClient
 
 from src.common import (
@@ -85,6 +86,15 @@ def build_prediction_features(
         if X["temperature_ponderee"].isna().any():
             raise ValueError(f"prévision météo incomplète pour le {jour_cible}")
     return X
+
+
+def temperature_or_normal(cfg_meteo, heures, timezone_locale, racine=PROJECT_ROOT):
+    try:
+        return meteo.download_forecast(cfg_meteo), "prevision"
+    except requests.RequestException as erreur:
+        logger.warning("meteo_indisponible repli=normale erreur=%s", erreur)
+        normales = pd.read_csv(racine / cfg_meteo["normales_path"])
+        return meteo.normal_temperature(normales, heures, timezone_locale), "normale"
 
 
 def model_variables(modele, par_defaut):
@@ -171,23 +181,28 @@ def main(argv=None):
         )
         logger.info("variables_modele=%s", variables)
 
-        temperature = None
+        temperature, source_temperature = None, "aucune"
         if "temperature_ponderee" in variables:
-            temperature = meteo.download_forecast(load_config("meteo")["meteo"])
+            temperature, source_temperature = temperature_or_normal(
+                load_config("meteo")["meteo"], heures_du_jour(jour_cible, tz), tz
+            )
         X = build_prediction_features(horaire, jour_cible, tz, province, temperature)
         nouvelles = predict(modele, X, variables, version, jour_cible)
+        nouvelles["source_temperature"] = source_temperature
 
         chemin = PROJECT_ROOT / cfg["predictions_path"]
         anciennes = pd.read_parquet(chemin) if chemin.exists() else nouvelles.iloc[0:0]
         toutes = merge_predictions(anciennes, nouvelles)
         save_parquet(toutes, chemin)
         logger.info(
-            "prediction_fin jour_cible=%s heures=%d min_mw=%.0f max_mw=%.0f version=%s",
+            "prediction_fin jour_cible=%s heures=%d min_mw=%.0f max_mw=%.0f "
+            "version=%s source_temperature=%s",
             jour_cible,
             len(nouvelles),
             nouvelles["prediction_mw"].min(),
             nouvelles["prediction_mw"].max(),
             version,
+            source_temperature,
         )
 
         for jour, ligne in evaluate_past(toutes, horaire, tz).iterrows():

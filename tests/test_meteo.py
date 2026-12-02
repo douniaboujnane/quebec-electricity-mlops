@@ -100,3 +100,87 @@ def test_download_forecast_erreur_serveur_leve_httperror(monkeypatch):
 
     with pytest.raises(requests.HTTPError):
         meteo.download_forecast(cfg())
+
+
+def test_get_with_retry_reussit_a_la_deuxieme_tentative(monkeypatch):
+    reponses = iter([requests.Timeout("lent"), FakeResponse({"ok": True})])
+
+    def fake_get(url, params, timeout):
+        valeur = next(reponses)
+        if isinstance(valeur, Exception):
+            raise valeur
+        return valeur
+
+    monkeypatch.setattr(meteo.requests, "get", fake_get)
+    monkeypatch.setattr(meteo.time, "sleep", lambda s: None)
+
+    r = meteo.get_with_retry("https://exemple.test", {}, 5, tentatives=3)
+
+    assert r.json() == {"ok": True}
+
+
+def test_get_with_retry_abandonne_apres_toutes_les_tentatives(monkeypatch):
+    appels = []
+
+    def fake_get(url, params, timeout):
+        appels.append(url)
+        raise requests.Timeout("lent")
+
+    monkeypatch.setattr(meteo.requests, "get", fake_get)
+    monkeypatch.setattr(meteo.time, "sleep", lambda s: None)
+
+    with pytest.raises(requests.Timeout):
+        meteo.get_with_retry("https://exemple.test", {}, 5, tentatives=3)
+    assert len(appels) == 3
+
+
+def test_get_with_retry_ne_reessaie_pas_une_erreur_client(monkeypatch):
+    appels = []
+
+    def fake_get(url, params, timeout):
+        appels.append(url)
+        reponse_404 = requests.Response()
+        reponse_404.status_code = 404
+        raise requests.HTTPError("404", response=reponse_404)
+
+    monkeypatch.setattr(meteo.requests, "get", fake_get)
+    monkeypatch.setattr(meteo.time, "sleep", lambda s: None)
+
+    with pytest.raises(requests.HTTPError):
+        meteo.get_with_retry("https://exemple.test", {}, 5, tentatives=3)
+    assert len(appels) == 1
+
+
+def test_build_normals_moyenne_par_mois_et_heure_locale():
+    index = pd.DatetimeIndex(
+        ["2024-01-10 05:00", "2025-01-20 05:00", "2025-07-01 16:00"], tz="UTC"
+    )
+    temperature = pd.Series([-10.0, -20.0, 25.0], index=index)
+
+    normales = meteo.build_normals(temperature, "America/Toronto")
+
+    janvier_minuit = normales.query("mois == 1 and heure == 0")
+    assert janvier_minuit["temperature_ponderee"].item() == -15.0
+    assert len(normales) == 2
+
+
+def test_normal_temperature_donne_une_valeur_par_heure():
+    normales = pd.DataFrame(
+        {"mois": [12, 12], "heure": [0, 1], "temperature_ponderee": [-8.0, -9.0]}
+    )
+    heures = pd.DatetimeIndex(["2026-12-02 05:00", "2026-12-02 06:00"], tz="UTC")
+
+    serie = meteo.normal_temperature(normales, heures, "America/Toronto")
+
+    assert serie.tolist() == [-8.0, -9.0]
+    assert serie.index.equals(heures)
+
+
+def test_normal_temperature_heure_absente_leve_valueerror():
+    normales = pd.DataFrame(
+        {"mois": [12], "heure": [0], "temperature_ponderee": [-8.0]}
+    )
+    heures = pd.DatetimeIndex(["2026-12-02 06:00"], tz="UTC")
+
+    with pytest.raises(ValueError):
+        meteo.normal_temperature(normales, heures, "America/Toronto")

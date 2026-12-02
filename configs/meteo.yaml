@@ -2,11 +2,14 @@ meteo:
   archive_url: https://archive-api.open-meteo.com/v1/archive
   forecast_url: https://api.open-meteo.com/v1/forecast
   timeout_s: 120
+  tentatives: 3
+  attente_s: 30
   variable: temperature_2m
   debut: "2019-06-01"
   fin: "2026-01-01"
   prevision_jours: 3
   historique_path: data/raw/meteo_historique.parquet
+  normales_path: configs/temperature_normale.csv
   villes:
     - {nom: montreal, latitude: 45.50, longitude: -73.57, population: 4291732}
     - {nom: quebec, latitude: 46.81, longitude: -71.21, population: 804916}

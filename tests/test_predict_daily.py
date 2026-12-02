@@ -3,6 +3,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 
 from src.serving import predict_daily as pdl
 
@@ -199,3 +200,34 @@ def test_model_variables_sans_schema_utilise_la_config():
     modele = ModeleAvecSchema(None)
 
     assert pdl.model_variables(modele, ["heure"]) == ["heure"]
+
+
+def test_temperature_or_normal_utilise_la_prevision_si_disponible(monkeypatch):
+    heures = pdl.heures_du_jour(date(2026, 12, 2), TZ)
+    prevue = pd.Series(-5.0, index=heures)
+    monkeypatch.setattr(pdl.meteo, "download_forecast", lambda cfg: prevue)
+
+    temperature, source = pdl.temperature_or_normal({}, heures, TZ)
+
+    assert source == "prevision"
+    assert (temperature == -5.0).all()
+
+
+def test_temperature_or_normal_se_replie_sur_la_normale(monkeypatch, tmp_path):
+    heures = pdl.heures_du_jour(date(2026, 12, 2), TZ)
+
+    def panne(cfg):
+        raise requests.Timeout("open-meteo ne répond pas")
+
+    monkeypatch.setattr(pdl.meteo, "download_forecast", panne)
+    pd.DataFrame({"mois": 12, "heure": range(24), "temperature_ponderee": -7.5}).to_csv(
+        tmp_path / "normales.csv", index=False
+    )
+
+    temperature, source = pdl.temperature_or_normal(
+        {"normales_path": "normales.csv"}, heures, TZ, racine=tmp_path
+    )
+
+    assert source == "normale"
+    assert len(temperature) == 24
+    assert (temperature == -7.5).all()
