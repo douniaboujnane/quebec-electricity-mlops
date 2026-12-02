@@ -49,6 +49,10 @@ def sync_archive(branche, chemin_archive, racine=PROJECT_ROOT):
 
 
 def to_hourly(df_15min, points_par_heure=4):
+    sur_grille = df_15min.index == df_15min.index.floor("15min")
+    if not sur_grille.all():
+        logger.warning("points_hors_grille ignores=%d", int((~sur_grille).sum()))
+    df_15min = df_15min[sur_grille]
     groupes = df_15min["demande_mw"].resample("h", label="right", closed="right")
     moyenne, nombre = groupes.mean(), groupes.count()
     horaire = moyenne[nombre == points_par_heure]
@@ -69,6 +73,16 @@ def dernier_jour_complet(horaire, timezone_locale):
         if heures_du_jour(jour, timezone_locale).isin(horaire.index).all():
             return jour
     raise ValueError("aucune journée complète dans l'archive temps réel")
+
+
+def check_target_day(jour_cible, timezone_locale, maintenant=None):
+    maintenant = maintenant or datetime.now(UTC)
+    aujourd_hui = pd.Timestamp(maintenant).tz_convert(timezone_locale).date()
+    if jour_cible < aujourd_hui:
+        raise ValueError(
+            f"jour cible {jour_cible} déjà passé (aujourd'hui {aujourd_hui}) : "
+            "archive temps réel en retard ou journée incomplète"
+        )
 
 
 def build_prediction_features(
@@ -171,6 +185,7 @@ def main(argv=None):
         jour_complet = dernier_jour_complet(horaire, tz)
         jour_cible = jour_complet + timedelta(days=1)
         logger.info("jour_complet=%s jour_cible=%s", jour_complet, jour_cible)
+        check_target_day(jour_cible, tz)
 
         if args.source == "export":
             modele, version = load_exported(cfg["export_dir"])

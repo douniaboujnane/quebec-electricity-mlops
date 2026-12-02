@@ -231,3 +231,30 @@ def test_temperature_or_normal_se_replie_sur_la_normale(monkeypatch, tmp_path):
     assert source == "normale"
     assert len(temperature) == 24
     assert (temperature == -7.5).all()
+
+
+def test_to_hourly_ignore_les_points_hors_grille_de_15_minutes():
+    df = quarts_d_heure("2026-11-30 13:15", "2026-11-30 14:00", valeur=1000.0)
+    decales = pd.date_range("2026-11-30 13:05", periods=4, freq="15min", tz=TZ)
+    hors_grille = pd.DataFrame(
+        {"demande_mw": 9999.0}, index=decales.tz_convert("UTC").rename("date")
+    )
+
+    horaire = pdl.to_hourly(pd.concat([df, hors_grille]).sort_index())
+
+    assert len(horaire) == 1
+    assert horaire.iloc[0] == 1000.0
+
+
+def test_check_target_day_refuse_un_jour_passe():
+    maintenant = pd.Timestamp("2026-12-01 19:43", tz=TZ)
+
+    with pytest.raises(ValueError, match="déjà passé"):
+        pdl.check_target_day(date(2026, 11, 30), TZ, maintenant)
+
+
+def test_check_target_day_accepte_aujourd_hui_et_demain():
+    maintenant = pd.Timestamp("2026-12-01 00:30", tz=TZ)
+
+    pdl.check_target_day(date(2026, 12, 1), TZ, maintenant)
+    pdl.check_target_day(date(2026, 12, 2), TZ, maintenant)
