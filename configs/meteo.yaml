@@ -8,6 +8,7 @@ meteo:
   debut: "2019-06-01"
   fin: "2026-01-01"
   prevision_jours: 3
+  jours_passes: 1
   historique_path: data/raw/meteo_historique.parquet
   normales_path: configs/temperature_normale.csv
   villes:

@@ -184,3 +184,18 @@ def test_normal_temperature_heure_absente_leve_valueerror():
 
     with pytest.raises(ValueError):
         meteo.normal_temperature(normales, heures, "America/Toronto")
+
+
+def test_download_forecast_demande_aussi_les_jours_passes(monkeypatch):
+    appels = {}
+
+    def fake_get(url, params, timeout):
+        appels.update(params=params)
+        return FakeResponse([reponse([1.0]), reponse([2.0])])
+
+    monkeypatch.setattr(meteo.requests, "get", fake_get)
+
+    meteo.download_forecast({**cfg(), "jours_passes": 1})
+
+    assert appels["params"]["past_days"] == 1
+    assert appels["params"]["forecast_days"] == 3

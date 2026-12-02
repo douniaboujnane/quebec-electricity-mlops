@@ -110,6 +110,7 @@ def download_forecast(cfg):
         tentatives=cfg.get("tentatives", 1),
         attente_s=cfg.get("attente_s", 0),
         forecast_days=cfg["prevision_jours"],
+        past_days=cfg.get("jours_passes", 0),
     )
     df = build_meteo(reponses, cfg)
     logger.info("prevision_meteo_fin heures=%d fin=%s", len(df), df.index.max())
