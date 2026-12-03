@@ -258,3 +258,43 @@ def test_check_target_day_accepte_aujourd_hui_et_demain():
 
     pdl.check_target_day(date(2026, 12, 1), TZ, maintenant)
     pdl.check_target_day(date(2026, 12, 2), TZ, maintenant)
+
+
+def heures_avec_trou(debut, fin, trou_debut, trou_fin):
+    heures = pd.date_range(debut, fin, freq="h", tz="UTC", name="date")
+    serie = pd.Series(range(len(heures)), index=heures, dtype=float)
+    return serie.drop(serie.loc[trou_debut:trou_fin].index)
+
+
+def test_fill_short_gaps_comble_un_trou_de_4_heures():
+    horaire = heures_avec_trou(
+        "2026-12-01 00:00", "2026-12-01 12:00", "2026-12-01 03:00", "2026-12-01 06:00"
+    )
+
+    comble = pdl.fill_short_gaps(horaire, "time", 4)
+
+    assert len(comble) == 13
+    assert comble.loc["2026-12-01 04:00"].item() == 4.0
+
+
+def test_fill_short_gaps_laisse_un_trou_trop_long():
+    horaire = heures_avec_trou(
+        "2026-12-01 00:00", "2026-12-01 12:00", "2026-12-01 03:00", "2026-12-01 07:00"
+    )
+
+    comble = pdl.fill_short_gaps(horaire, "time", 4)
+
+    assert len(comble) == 8
+    assert not comble.index.isin(
+        pd.date_range("2026-12-01 03:00", "2026-12-01 07:00", freq="h", tz="UTC")
+    ).any()
+
+
+def test_fill_short_gaps_rend_la_journee_complete():
+    df = quarts_d_heure("2026-11-26 23:15", "2026-11-28 00:00")
+    df = df.drop(df.loc["2026-11-27 20:15":"2026-11-27 23:00"].index)
+    horaire = pdl.to_hourly(df)
+
+    assert pdl.dernier_jour_complet(pdl.fill_short_gaps(horaire), TZ) == date(
+        2026, 11, 27
+    )

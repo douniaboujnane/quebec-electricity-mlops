@@ -60,6 +60,28 @@ def to_hourly(df_15min, points_par_heure=4):
     return horaire
 
 
+def fill_short_gaps(horaire, methode="time", limite=4):
+    if horaire.empty:
+        return horaire
+    heures = pd.date_range(
+        horaire.index.min(), horaire.index.max(), freq="h", name="date"
+    )
+    serie = horaire.reindex(heures)
+    vides = serie.isna()
+    trous = (vides != vides.shift()).cumsum()
+    taille_trou = vides.groupby(trous).transform("sum")
+    comblables = vides & (taille_trou <= limite)
+    interpolee = serie.interpolate(method=methode, limit_area="inside")
+    serie[comblables] = interpolee[comblables]
+    logger.info(
+        "heures_interpolees=%d heures_manquantes_restantes=%d limite=%d",
+        int(comblables.sum()),
+        int((vides & ~comblables).sum()),
+        limite,
+    )
+    return serie.dropna()
+
+
 def heures_du_jour(jour, timezone_locale):
     debut = pd.Timestamp(jour).tz_localize(timezone_locale)
     fin = (pd.Timestamp(jour) + pd.Timedelta(days=1)).tz_localize(timezone_locale)
@@ -173,6 +195,7 @@ def main(argv=None):
         cfg_rt = load_config("realtime")["realtime"]
         cfg_ft = load_config("features")["features"]
         cfg_tr = load_config("training")["training"]
+        cfg_pp = load_config("preprocessing")["preprocessing"]
         tz, province = cfg_ft["timezone_locale"], cfg_ft["province"]
 
         archive = sync_archive(cfg["archive_branch"], cfg["archive_path"])
@@ -181,8 +204,11 @@ def main(argv=None):
             cfg_rt["timezone_source"],
         )
         horaire = to_hourly(hq_realtime.merge(archive, frais), cfg["points_par_heure"])
+        horaire_comble = fill_short_gaps(
+            horaire, cfg_pp["interpolation_method"], cfg_pp["interpolation_limit"]
+        )
 
-        jour_complet = dernier_jour_complet(horaire, tz)
+        jour_complet = dernier_jour_complet(horaire_comble, tz)
         jour_cible = jour_complet + timedelta(days=1)
         logger.info("jour_complet=%s jour_cible=%s", jour_complet, jour_cible)
         check_target_day(jour_cible, tz)
@@ -201,7 +227,9 @@ def main(argv=None):
             temperature, source_temperature = temperature_or_normal(
                 load_config("meteo")["meteo"], heures_du_jour(jour_cible, tz), tz
             )
-        X = build_prediction_features(horaire, jour_cible, tz, province, temperature)
+        X = build_prediction_features(
+            horaire_comble, jour_cible, tz, province, temperature
+        )
         nouvelles = predict(modele, X, variables, version, jour_cible)
         nouvelles["source_temperature"] = source_temperature
 
