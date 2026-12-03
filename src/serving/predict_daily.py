@@ -149,6 +149,13 @@ def predict(modele, X, variables, version, jour_cible):
     return predictions
 
 
+def already_published(chemin, jour_cible):
+    if not chemin.exists():
+        return False
+    publiees = pd.read_parquet(chemin, columns=["jour_cible"])
+    return bool((publiees["jour_cible"] == str(jour_cible)).any())
+
+
 def merge_predictions(anciennes, nouvelles):
     combine = pd.concat([anciennes, nouvelles])
     combine = combine[~combine.index.duplicated(keep="first")]
@@ -211,6 +218,10 @@ def main(argv=None):
         jour_complet = dernier_jour_complet(horaire_comble, tz)
         jour_cible = jour_complet + timedelta(days=1)
         logger.info("jour_complet=%s jour_cible=%s", jour_complet, jour_cible)
+        chemin = PROJECT_ROOT / cfg["predictions_path"]
+        if already_published(chemin, jour_cible):
+            logger.info("prevision_deja_publiee jour_cible=%s", jour_cible)
+            return
         check_target_day(jour_cible, tz)
 
         if args.source == "export":
@@ -233,7 +244,6 @@ def main(argv=None):
         nouvelles = predict(modele, X, variables, version, jour_cible)
         nouvelles["source_temperature"] = source_temperature
 
-        chemin = PROJECT_ROOT / cfg["predictions_path"]
         anciennes = pd.read_parquet(chemin) if chemin.exists() else nouvelles.iloc[0:0]
         toutes = merge_predictions(anciennes, nouvelles)
         save_parquet(toutes, chemin)

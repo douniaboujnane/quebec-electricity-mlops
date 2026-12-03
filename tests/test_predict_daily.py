@@ -298,3 +298,20 @@ def test_fill_short_gaps_rend_la_journee_complete():
     assert pdl.dernier_jour_complet(pdl.fill_short_gaps(horaire), TZ) == date(
         2026, 11, 27
     )
+
+
+def test_already_published_detecte_le_jour_cible(tmp_path):
+    chemin = tmp_path / "predictions.parquet"
+    index = pd.date_range(
+        "2026-12-03 05:00", periods=2, freq="h", tz="UTC", name="date"
+    )
+    pd.DataFrame(
+        {"prediction_mw": [20000.0, 21000.0], "jour_cible": "2026-12-03"}, index=index
+    ).to_parquet(chemin)
+
+    assert pdl.already_published(chemin, date(2026, 12, 3))
+    assert not pdl.already_published(chemin, date(2026, 12, 4))
+
+
+def test_already_published_sans_fichier(tmp_path):
+    assert not pdl.already_published(tmp_path / "absent.parquet", date(2026, 12, 3))

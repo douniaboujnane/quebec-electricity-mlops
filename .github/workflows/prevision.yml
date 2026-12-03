@@ -2,7 +2,7 @@ name: Prévision quotidienne J+1
 
 on:
   schedule:
-    - cron: "30 5,7,9 * * *"
+    - cron: "37 5-14 * * *"
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,10 @@ permissions:
 concurrency:
   group: donnees
   cancel-in-progress: false
+
+env:
+  ARCHIVE: data/archive/demande_temps_reel.parquet
+  ARCHIVE_AGE_MAX_HEURES: 12
 
 jobs:
   prevoir:
@@ -50,4 +54,15 @@ jobs:
           else
             git commit -m "prevision: $(date -u +%Y-%m-%d)"
             git push origin donnees
+          fi
+
+      - name: Vérifier la fraîcheur de l'archive
+        if: always()
+        run: |
+          dernier=$(git -C archive-branch log -1 --format=%ct origin/donnees -- "$ARCHIVE")
+          age=$(( ($(date +%s) - dernier) / 3600 ))
+          echo "dernier archivage il y a ${age} h (maximum ${ARCHIVE_AGE_MAX_HEURES} h)"
+          if [ "$age" -gt "$ARCHIVE_AGE_MAX_HEURES" ]; then
+            echo "::error::Archive temps réel non mise à jour depuis ${age} h : vérifier le workflow d'archivage"
+            exit 1
           fi
