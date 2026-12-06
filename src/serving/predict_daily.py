@@ -27,7 +27,12 @@ def sync_archive(branche, chemin_archive, racine=PROJECT_ROOT):
     chemin = racine / chemin_archive
     try:
         subprocess.run(
-            ["git", "fetch", "origin", branche],
+            [
+                "git",
+                "fetch",
+                "origin",
+                f"+refs/heads/{branche}:refs/remotes/origin/{branche}",
+            ],
             cwd=racine,
             check=True,
             capture_output=True,

@@ -1,0 +1,7 @@
+monitoring:
+  database_url: postgresql+psycopg://mlops:mlops@localhost:5433/monitoring
+  timezone_locale: America/Toronto
+  tables:
+    comparaison: previsions_horaires
+    evaluation: evaluation_journaliere
+    etat: etat_pipeline
