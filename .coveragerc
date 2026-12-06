@@ -1,0 +1,3 @@
+[run]
+omit =
+    src/monitoring/drift_report.py

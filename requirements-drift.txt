@@ -1,0 +1,5 @@
+pandas==2.3.3
+pyarrow==26.0.1
+PyYAML==6.0.3
+evidently==0.7.23
+pytest==9.2.0

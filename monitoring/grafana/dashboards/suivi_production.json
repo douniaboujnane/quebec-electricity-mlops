@@ -6,7 +6,7 @@
   ],
   "timezone": "America/Toronto",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "5m",
   "time": {
     "from": "now-14d",
@@ -558,7 +558,7 @@
     },
     {
       "id": 9,
-      "type": "timeseries",
+      "type": "barchart",
       "title": "D'où vient l'erreur ? MAE publiée et rejouée (MW)",
       "description": "Même modèle, mêmes jours, rejoués avec la température prévue la veille puis avec l'observée. Si l'erreur fond avec l'observée, la météo est en cause ; sinon, c'est le modèle.",
       "datasource": {
@@ -579,9 +579,9 @@
             "uid": "monitoring-pg"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT jour::timestamp AT TIME ZONE 'America/Toronto' AS time, mae_publiee AS \"Publiée\", mae_temperature_prevue AS \"Rejouée, température prévue\", mae_temperature_observee AS \"Rejouée, température observée\" FROM attribution_erreur ORDER BY 1"
+          "rawSql": "SELECT to_char(jour, 'YYYY-MM-DD') AS \"Jour\", mae_publiee AS \"Publiée\", mae_temperature_prevue AS \"Rejouée, température prévue\", mae_temperature_observee AS \"Rejouée, température observée\" FROM attribution_erreur ORDER BY jour"
         }
       ],
       "fieldConfig": {
@@ -590,13 +590,19 @@
           "decimals": 0,
           "min": 0,
           "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70
+            "fillOpacity": 80,
+            "lineWidth": 1
           }
         },
         "overrides": []
       },
       "options": {
+        "xField": "Jour",
+        "orientation": "vertical",
+        "groupWidth": 0.7,
+        "barWidth": 0.95,
+        "showValue": "auto",
+        "stacking": "none",
         "legend": {
           "showLegend": true,
           "displayMode": "list",

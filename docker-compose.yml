@@ -44,6 +44,16 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  drift:
+    build:
+      context: .
+      dockerfile: Dockerfile.drift
+    image: prevision-demande-qc-drift:local
+    profiles: ["outils"]
+    volumes:
+      - ./data/drift:/app/data/drift:ro
+      - ./reports:/app/reports
+
 volumes:
   postgres-data:
   grafana-data:

@@ -73,3 +73,20 @@ jobs:
       - name: Logs du conteneur
         if: always()
         run: docker logs api || true
+
+  derive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-drift.txt
+
+      - name: Installer l'environnement isolé d'Evidently
+        run: pip install -r requirements-drift.txt
+
+      - name: Tests du rapport de dérive
+        run: pytest tests/test_drift_report.py
