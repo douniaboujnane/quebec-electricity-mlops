@@ -199,3 +199,33 @@ def test_download_forecast_demande_aussi_les_jours_passes(monkeypatch):
 
     assert appels["params"]["past_days"] == 1
     assert appels["params"]["forecast_days"] == 3
+
+
+def reponse_runs(observee, prevue, debut="2026-12-05T05:00"):
+    donnees = reponse(observee, debut)
+    donnees["hourly"]["temperature_2m_previous_day1"] = prevue
+    return donnees
+
+
+def test_download_previous_runs_donne_observee_et_prevue_la_veille(monkeypatch):
+    appels = {}
+
+    def fake_get(url, params, timeout):
+        appels.update(url=url, params=params)
+        return FakeResponse(
+            [
+                reponse_runs([-15.0, -16.0], [-8.0, -9.0]),
+                reponse_runs([-15.0, -16.0], [-8.0, -9.0]),
+            ]
+        )
+
+    monkeypatch.setattr(meteo.requests, "get", fake_get)
+    config = {**cfg(), "previous_runs_url": "https://exemple.test/runs"}
+
+    temperatures = meteo.download_previous_runs(config, 8)
+
+    assert appels["url"] == "https://exemple.test/runs"
+    assert appels["params"]["hourly"] == "temperature_2m,temperature_2m_previous_day1"
+    assert appels["params"]["past_days"] == 8
+    assert temperatures["temperature_observee"].tolist() == [-15.0, -16.0]
+    assert temperatures["temperature_prevue_veille"].tolist() == [-8.0, -9.0]

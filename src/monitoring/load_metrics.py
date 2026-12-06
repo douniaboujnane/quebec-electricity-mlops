@@ -5,10 +5,21 @@ import subprocess
 from datetime import UTC, datetime
 
 import pandas as pd
+import requests
+from mlflow.exceptions import MlflowException
 from sqlalchemy import create_engine
 
 from src.common import PROJECT_ROOT, load_config, setup_logging
-from src.serving.predict_daily import heures_du_jour, to_hourly
+from src.ingestion import meteo
+from src.serving.export_champion import load_exported
+from src.serving.predict_daily import (
+    build_prediction_features,
+    fill_short_gaps,
+    heures_du_jour,
+    model_variables,
+    to_hourly,
+)
+from src.serving.schema import align_to_schema
 
 logger = logging.getLogger("monitoring.load_metrics")
 
@@ -106,6 +117,67 @@ def pipeline_status(archive, predictions, maintenant=None):
     )
 
 
+def past_days_needed(predictions, maintenant=None, maximum=92):
+    maintenant = maintenant or datetime.now(UTC)
+    premier = pd.to_datetime(predictions["jour_cible"]).min().date()
+    return min(maximum, (maintenant.date() - premier).days + 2)
+
+
+def replay_mae(
+    modele, variables, horaire, jour, temperature, timezone_locale, province
+):
+    try:
+        X = build_prediction_features(
+            horaire, jour, timezone_locale, province, temperature
+        )
+    except ValueError:
+        return None
+    reel = horaire.reindex(X.index)
+    if reel.isna().any():
+        return None
+    prevu = modele.predict(align_to_schema(modele, X[variables]))
+    return float((pd.Series(prevu, index=X.index) - reel).abs().mean())
+
+
+def attribution(
+    evaluation, horaire, temperatures, modele, variables, timezone_locale, province
+):
+    colonnes = [
+        "jour",
+        "mae_publiee",
+        "mae_temperature_prevue",
+        "mae_temperature_observee",
+        "ecart_temperature",
+    ]
+    temperatures = temperatures.copy()
+    temperatures.index = pd.DatetimeIndex(temperatures.index).as_unit("ns")
+    lignes = []
+    for _, jour_evalue in evaluation.iterrows():
+        jour = jour_evalue["jour"]
+        heures = heures_du_jour(jour, timezone_locale).as_unit("ns")
+        du_jour = temperatures.reindex(heures)
+        ligne = {"jour": jour, "mae_publiee": jour_evalue["mae_mw"]}
+        for nom, colonne in [
+            ("mae_temperature_prevue", "temperature_prevue_veille"),
+            ("mae_temperature_observee", "temperature_observee"),
+        ]:
+            ligne[nom] = replay_mae(
+                modele,
+                variables,
+                horaire,
+                jour,
+                du_jour[colonne],
+                timezone_locale,
+                province,
+            )
+        ecart = du_jour["temperature_prevue_veille"] - du_jour["temperature_observee"]
+        ligne["ecart_temperature"] = (
+            float(ecart.mean()) if ecart.notna().all() else None
+        )
+        lignes.append(ligne)
+    return pd.DataFrame(lignes, columns=colonnes)
+
+
 def write_tables(engine, tables):
     with engine.begin() as connexion:
         for nom, df in tables.items():
@@ -126,11 +198,42 @@ def main():
         )
         comparaison = hourly_comparison(predictions, to_hourly(archive))
 
+        evaluation = daily_evaluation(comparaison, tz)
         tables = {
             cfg["tables"]["comparaison"]: comparaison,
-            cfg["tables"]["evaluation"]: daily_evaluation(comparaison, tz),
+            cfg["tables"]["evaluation"]: evaluation,
             cfg["tables"]["etat"]: pipeline_status(archive, predictions),
         }
+
+        try:
+            cfg_meteo = load_config("meteo")["meteo"]
+            temperatures = meteo.download_previous_runs(
+                cfg_meteo, past_days_needed(predictions)
+            )
+            cfg_ft = load_config("features")["features"]
+            cfg_tr = load_config("training")["training"]
+            modele, _ = load_exported(cfg_pr["export_dir"])
+            variables = model_variables(
+                modele, cfg_tr["categorielles"] + cfg_tr["numeriques"]
+            )
+            horaire = fill_short_gaps(to_hourly(archive))
+            tables[cfg["tables"]["temperatures"]] = temperatures.reset_index()
+            tables[cfg["tables"]["attribution"]] = attribution(
+                evaluation,
+                horaire,
+                temperatures,
+                modele,
+                variables,
+                tz,
+                cfg_ft["province"],
+            )
+        except (
+            requests.RequestException,
+            ValueError,
+            OSError,
+            MlflowException,
+        ) as erreur:
+            logger.warning("attribution_indisponible erreur=%s", erreur)
         engine = create_engine(os.environ.get("MONITORING_DB_URL", cfg["database_url"]))
         write_tables(engine, tables)
         logger.info("chargement_fin")

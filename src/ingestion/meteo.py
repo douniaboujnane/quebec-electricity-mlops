@@ -117,6 +117,39 @@ def download_forecast(cfg):
     return df[COLONNE]
 
 
+def download_previous_runs(cfg, jours_passes):
+    observee = cfg["variable"]
+    prevue_veille = f"{cfg['variable']}_previous_day1"
+    reponses = fetch(
+        cfg["previous_runs_url"],
+        cfg["villes"],
+        f"{observee},{prevue_veille}",
+        cfg["timeout_s"],
+        tentatives=cfg.get("tentatives", 1),
+        attente_s=cfg.get("attente_s", 0),
+        past_days=jours_passes,
+        forecast_days=1,
+    )
+    temperatures = pd.DataFrame(
+        {
+            nom: weighted_temperature(
+                to_frame(reponses, cfg["villes"], variable), cfg["villes"]
+            )
+            for nom, variable in [
+                ("temperature_observee", observee),
+                ("temperature_prevue_veille", prevue_veille),
+            ]
+        }
+    )
+    logger.info(
+        "temperatures_passees_fin heures=%d debut=%s fin=%s",
+        len(temperatures),
+        temperatures.index.min(),
+        temperatures.index.max(),
+    )
+    return temperatures
+
+
 def build_normals(temperature, timezone_locale):
     locale = temperature.dropna().index.tz_convert(timezone_locale)
     valeurs = temperature.dropna().to_numpy()

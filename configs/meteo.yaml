@@ -1,6 +1,7 @@
 meteo:
   archive_url: https://archive-api.open-meteo.com/v1/archive
   forecast_url: https://api.open-meteo.com/v1/forecast
+  previous_runs_url: https://previous-runs-api.open-meteo.com/v1/forecast
   timeout_s: 120
   tentatives: 3
   attente_s: 30

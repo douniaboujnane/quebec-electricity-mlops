@@ -135,3 +135,60 @@ def test_write_tables_remplace_le_contenu():
         lignes = connexion.execute(text("SELECT a FROM t")).fetchall()
 
     assert lignes == [(3,)]
+
+
+class ModeleTemperature:
+    metadata = None
+
+    def predict(self, X):
+        return (X["lag_24h"] - 100 * X["temperature_ponderee"]).to_numpy()
+
+
+def test_past_days_needed_couvre_depuis_la_premiere_prevision():
+    predictions = predictions_du_jour(date(2026, 11, 29))
+    maintenant = datetime(2026, 12, 6, 15, 0, tzinfo=UTC)
+
+    assert lm.past_days_needed(predictions, maintenant) == 9
+
+
+def test_attribution_isole_l_erreur_due_a_la_temperature():
+    jour = date(2026, 12, 5)
+    veille = reel_horaire(date(2026, 12, 4), valeur=20000.0)
+    heures = heures_du_jour(jour, TZ)
+    reel = pd.concat([veille, pd.Series(21500.0, index=heures)])
+    temperatures = pd.DataFrame(
+        {"temperature_observee": -15.0, "temperature_prevue_veille": -8.0}, index=heures
+    )
+    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0]})
+
+    resultat = lm.attribution(
+        evaluation,
+        reel,
+        temperatures,
+        ModeleTemperature(),
+        ["lag_24h", "temperature_ponderee"],
+        TZ,
+        "QC",
+    ).iloc[0]
+
+    assert resultat["mae_temperature_observee"] == 0.0
+    assert resultat["mae_temperature_prevue"] == 700.0
+    assert resultat["ecart_temperature"] == 7.0
+    assert resultat["mae_publiee"] == 800.0
+
+
+def test_attribution_sans_temperature_laisse_le_rejeu_vide():
+    jour = date(2026, 12, 5)
+    reel = pd.concat([reel_horaire(date(2026, 12, 4)), reel_horaire(jour)])
+    temperatures = pd.DataFrame(
+        {"temperature_observee": [], "temperature_prevue_veille": []},
+        index=pd.DatetimeIndex([], tz="UTC"),
+    )
+    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0]})
+
+    resultat = lm.attribution(
+        evaluation, reel, temperatures, ModeleTemperature(), ["lag_24h"], TZ, "QC"
+    ).iloc[0]
+
+    assert pd.isna(resultat["mae_temperature_observee"])
+    assert pd.isna(resultat["ecart_temperature"])
