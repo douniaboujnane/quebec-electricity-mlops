@@ -100,6 +100,23 @@ def test_predict_trace_la_version_et_le_jour_cible():
     assert set(predictions["jour_cible"]) == {"2026-11-28"}
 
 
+def test_predict_garde_les_entrees_du_modele():
+    horaire = pdl.to_hourly(
+        quarts_d_heure("2026-11-26 23:15", "2026-11-27 23:00", 500.0)
+    )
+    temperature = pd.Series(-12.5, index=pdl.heures_du_jour(date(2026, 11, 28), TZ))
+    X = pdl.build_prediction_features(
+        horaire, date(2026, 11, 28), TZ, "QC", temperature
+    )
+    variables = ["heure", "lag_24h", "temperature_ponderee"]
+
+    predictions = pdl.predict(ModeleFactice(), X, variables, "3", date(2026, 11, 28))
+
+    assert (predictions["temperature_ponderee"] == -12.5).all()
+    assert (predictions["lag_24h"] == 500.0).all()
+    assert predictions["heure"].tolist() == list(range(24))
+
+
 def test_merge_predictions_ne_remplace_jamais_une_prevision_publiee():
     index = pd.date_range(
         "2026-11-28 05:00", periods=2, freq="h", tz="UTC", name="date"

@@ -59,6 +59,18 @@ def test_hourly_comparison_accepte_les_anciennes_predictions_sans_source():
     comparaison = lm.hourly_comparison(anciennes, reel_horaire(date(2026, 11, 29)))
 
     assert comparaison["source_temperature"].isna().all()
+    assert comparaison["temperature_ponderee"].isna().all()
+
+
+def test_hourly_comparison_garde_la_temperature_donnee_au_modele():
+    predictions = predictions_du_jour(date(2026, 12, 7)).assign(
+        temperature_ponderee=-14.0, lag_24h=22000.0
+    )
+
+    comparaison = lm.hourly_comparison(predictions, reel_horaire(date(2026, 12, 7)))
+
+    assert (comparaison["temperature_ponderee"] == -14.0).all()
+    assert (comparaison["lag_24h"] == 22000.0).all()
 
 
 def test_daily_evaluation_ignore_les_jours_partiels():

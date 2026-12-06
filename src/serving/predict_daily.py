@@ -144,10 +144,12 @@ def model_variables(modele, par_defaut):
 
 
 def predict(modele, X, variables, version, jour_cible):
+    entrees = X[variables]
     predictions = pd.DataFrame(
-        {"prediction_mw": modele.predict(align_to_schema(modele, X[variables]))},
+        {"prediction_mw": modele.predict(align_to_schema(modele, entrees))},
         index=X.index,
     )
+    predictions = predictions.join(entrees)
     predictions["jour_cible"] = str(jour_cible)
     predictions["version_modele"] = str(version)
     predictions["cree_le"] = datetime.now(UTC).isoformat(timespec="seconds")

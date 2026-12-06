@@ -20,6 +20,8 @@ COLONNES_COMPARAISON = [
     "ecart_mw",
     "version_modele",
     "source_temperature",
+    "temperature_ponderee",
+    "lag_24h",
     "cree_le",
 ]
 
@@ -50,8 +52,9 @@ def hourly_comparison(predictions, horaire):
     reel.index = pd.DatetimeIndex(reel.index).as_unit("ns")
     predictions = predictions.copy()
     predictions.index = pd.DatetimeIndex(predictions.index, name="date").as_unit("ns")
-    if "source_temperature" not in predictions:
-        predictions["source_temperature"] = None
+    for colonne in ["source_temperature", "temperature_ponderee", "lag_24h"]:
+        if colonne not in predictions:
+            predictions[colonne] = None
     comparaison = predictions.join(reel, how="left")
     comparaison["ecart_mw"] = comparaison["prediction_mw"] - comparaison["reel_mw"]
     comparaison["cree_le"] = pd.to_datetime(comparaison["cree_le"], utc=True)
