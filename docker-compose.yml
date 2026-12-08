@@ -1,7 +1,7 @@
 services:
   api:
     build: .
-    image: prevision-demande-qc:local
+    image: ghcr.io/douniaboujnane/quebec-electricity-mlops-api:${API_TAG:-latest}
     ports:
       - "8000:8000"
     restart: unless-stopped

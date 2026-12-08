@@ -1,0 +1,153 @@
+{
+  "reference": "reference_2023",
+  "comparaisons": {
+    "test_2024": {
+      "role": "comparaison",
+      "lignes": 744,
+      "colonnes": {
+        "lag_24h": {
+          "score": 0.2640022670278697,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "temperature_ponderee": {
+          "score": 0.21441317751873815,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "demande_mw": {
+          "score": 0.22002349038526445,
+          "methode": "wasserstein",
+          "derive": true
+        }
+      },
+      "part_colonnes_derivees": 1.0,
+      "biais_mw": -499.9710811131952,
+      "mape_pct": 3.2730301534402706,
+      "mae_mw": 837.7421407392765,
+      "colonnes_derivees": [
+        "lag_24h",
+        "temperature_ponderee",
+        "demande_mw"
+      ]
+    },
+    "test_2025": {
+      "role": "comparaison",
+      "lignes": 744,
+      "colonnes": {
+        "lag_24h": {
+          "score": 0.7750553408434145,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "temperature_ponderee": {
+          "score": 0.6440009104745739,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "demande_mw": {
+          "score": 0.8678149700013374,
+          "methode": "wasserstein",
+          "derive": true
+        }
+      },
+      "part_colonnes_derivees": 1.0,
+      "biais_mw": -821.1914488963791,
+      "mape_pct": 3.748210010768635,
+      "mae_mw": 1078.846218475257,
+      "colonnes_derivees": [
+        "lag_24h",
+        "temperature_ponderee",
+        "demande_mw"
+      ]
+    },
+    "controle_ete_2024": {
+      "role": "comparaison",
+      "lignes": 744,
+      "colonnes": {
+        "lag_24h": {
+          "score": 2.612893452480803,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "temperature_ponderee": {
+          "score": 4.3985269845436195,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "demande_mw": {
+          "score": 2.6050871760676317,
+          "methode": "wasserstein",
+          "derive": true
+        }
+      },
+      "part_colonnes_derivees": 1.0,
+      "biais_mw": -317.7191947791657,
+      "mape_pct": 2.1050036745710248,
+      "mae_mw": 395.03230803665065,
+      "colonnes_derivees": [
+        "lag_24h",
+        "temperature_ponderee",
+        "demande_mw"
+      ]
+    },
+    "simulation_temperature_decalee": {
+      "role": "simulation",
+      "lignes": 744,
+      "colonnes": {
+        "lag_24h": {
+          "score": 0.0,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "temperature_ponderee": {
+          "score": 1.1113851989059893,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "demande_mw": {
+          "score": 0.0,
+          "methode": "wasserstein",
+          "derive": false
+        }
+      },
+      "part_colonnes_derivees": 0.3333333333333333,
+      "biais_mw": -2119.4279051825683,
+      "mape_pct": 8.223102683115723,
+      "mae_mw": 2126.9360021383973,
+      "colonnes_derivees": [
+        "temperature_ponderee"
+      ]
+    },
+    "production_2026": {
+      "role": "production",
+      "lignes": 120,
+      "colonnes": {
+        "lag_24h": {
+          "score": 0.9172376944661231,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "temperature_ponderee": {
+          "score": 0.7698439105760018,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "demande_mw": {
+          "score": 0.8026696301200565,
+          "methode": "wasserstein",
+          "derive": true
+        }
+      },
+      "part_colonnes_derivees": 1.0,
+      "biais_mw": -535.5896186501543,
+      "mape_pct": 4.005136977217636,
+      "mae_mw": 945.0215251402402,
+      "colonnes_derivees": [
+        "lag_24h",
+        "temperature_ponderee",
+        "demande_mw"
+      ]
+    }
+  }
+}

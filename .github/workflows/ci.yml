@@ -34,11 +34,20 @@ jobs:
   image:
     needs: qualite
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/quebec-electricity-mlops-api
     steps:
       - uses: actions/checkout@v4
 
       - name: Construire l'image
-        run: docker build -t prevision-demande-qc:ci .
+        run: |
+          docker build -t prevision-demande-qc:ci \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label modele.version=$(jq -r '.version' models/champion/champion.json) .
 
       - name: Démarrer le conteneur
         run: docker run -d --name api -p 8000:8000 prevision-demande-qc:ci
@@ -69,6 +78,19 @@ jobs:
             -d '{"heures":[{"date":"2026-01-15T18:00:00-05:00","lag_24h":30000,"temperature_ponderee":-20}]}')
           echo "$reponse"
           echo "$reponse" | jq -e '.previsions[0].prediction_mw > 5000 and .previsions[0].prediction_mw < 50000'
+
+      - name: Publier l'image sur GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(jq -r '.version' models/champion/champion.json)
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for etiquette in "sha-${GITHUB_SHA::7}" "modele-v${version}" latest; do
+            docker tag prevision-demande-qc:ci "$IMAGE:$etiquette"
+            docker push "$IMAGE:$etiquette"
+          done
+          echo "Image publiée : $IMAGE (sha-${GITHUB_SHA::7}, modele-v${version}, latest)"
 
       - name: Logs du conteneur
         if: always()
