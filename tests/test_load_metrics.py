@@ -159,7 +159,7 @@ def test_attribution_isole_l_erreur_due_a_la_temperature():
     temperatures = pd.DataFrame(
         {"temperature_observee": -15.0, "temperature_prevue_veille": -8.0}, index=heures
     )
-    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0]})
+    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0], "mape_pct": [3.7]})
 
     resultat = lm.attribution(
         evaluation,
@@ -175,6 +175,9 @@ def test_attribution_isole_l_erreur_due_a_la_temperature():
     assert resultat["mae_temperature_prevue"] == 700.0
     assert resultat["ecart_temperature"] == 7.0
     assert resultat["mae_publiee"] == 800.0
+    assert resultat["mape_publiee"] == 3.7
+    assert resultat["mape_temperature_observee"] == 0.0
+    assert resultat["mape_temperature_prevue"] == pytest.approx(700 / 21500 * 100)
 
 
 def test_attribution_sans_temperature_laisse_le_rejeu_vide():
@@ -184,11 +187,12 @@ def test_attribution_sans_temperature_laisse_le_rejeu_vide():
         {"temperature_observee": [], "temperature_prevue_veille": []},
         index=pd.DatetimeIndex([], tz="UTC"),
     )
-    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0]})
+    evaluation = pd.DataFrame({"jour": [jour], "mae_mw": [800.0], "mape_pct": [3.7]})
 
     resultat = lm.attribution(
         evaluation, reel, temperatures, ModeleTemperature(), ["lag_24h"], TZ, "QC"
     ).iloc[0]
 
     assert pd.isna(resultat["mae_temperature_observee"])
+    assert pd.isna(resultat["mape_temperature_observee"])
     assert pd.isna(resultat["ecart_temperature"])

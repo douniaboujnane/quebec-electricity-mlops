@@ -123,7 +123,7 @@ def past_days_needed(predictions, maintenant=None, maximum=92):
     return min(maximum, (maintenant.date() - premier).days + 2)
 
 
-def replay_mae(
+def replay_errors(
     modele, variables, horaire, jour, temperature, timezone_locale, province
 ):
     try:
@@ -136,7 +136,8 @@ def replay_mae(
     if reel.isna().any():
         return None
     prevu = modele.predict(align_to_schema(modele, X[variables]))
-    return float((pd.Series(prevu, index=X.index) - reel).abs().mean())
+    erreur = (pd.Series(prevu, index=X.index) - reel).abs()
+    return float(erreur.mean()), float((erreur / reel).mean() * 100)
 
 
 def attribution(
@@ -147,6 +148,9 @@ def attribution(
         "mae_publiee",
         "mae_temperature_prevue",
         "mae_temperature_observee",
+        "mape_publiee",
+        "mape_temperature_prevue",
+        "mape_temperature_observee",
         "ecart_temperature",
     ]
     temperatures = temperatures.copy()
@@ -156,12 +160,16 @@ def attribution(
         jour = jour_evalue["jour"]
         heures = heures_du_jour(jour, timezone_locale).as_unit("ns")
         du_jour = temperatures.reindex(heures)
-        ligne = {"jour": jour, "mae_publiee": jour_evalue["mae_mw"]}
-        for nom, colonne in [
-            ("mae_temperature_prevue", "temperature_prevue_veille"),
-            ("mae_temperature_observee", "temperature_observee"),
+        ligne = {
+            "jour": jour,
+            "mae_publiee": jour_evalue["mae_mw"],
+            "mape_publiee": jour_evalue.get("mape_pct"),
+        }
+        for suffixe, colonne in [
+            ("temperature_prevue", "temperature_prevue_veille"),
+            ("temperature_observee", "temperature_observee"),
         ]:
-            ligne[nom] = replay_mae(
+            erreurs = replay_errors(
                 modele,
                 variables,
                 horaire,
@@ -170,6 +178,7 @@ def attribution(
                 timezone_locale,
                 province,
             )
+            ligne[f"mae_{suffixe}"], ligne[f"mape_{suffixe}"] = erreurs or (None, None)
         ecart = du_jour["temperature_prevue_veille"] - du_jour["temperature_observee"]
         ligne["ecart_temperature"] = (
             float(ecart.mean()) if ecart.notna().all() else None

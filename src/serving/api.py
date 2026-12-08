@@ -1,9 +1,21 @@
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import Response
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
 from pydantic import BaseModel, Field, field_validator
 
 from src.common import PROJECT_ROOT, load_config, setup_logging
@@ -52,8 +64,67 @@ def build_features(heures, timezone_locale, province):
     return X
 
 
+class Metriques:
+    def __init__(self):
+        self.registre = CollectorRegistry()
+        self.requetes = Counter(
+            "api_requetes_total",
+            "Requêtes HTTP traitées",
+            ["route", "methode", "code"],
+            registry=self.registre,
+        )
+        self.latence = Histogram(
+            "api_latence_secondes",
+            "Durée de traitement HTTP",
+            ["route"],
+            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5),
+            registry=self.registre,
+        )
+        self.en_cours = Gauge(
+            "api_requetes_en_cours", "Requêtes simultanées", registry=self.registre
+        )
+        self.inference = Histogram(
+            "api_inference_secondes",
+            "Durée de la prédiction seule",
+            buckets=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25),
+            registry=self.registre,
+        )
+        self.heures = Counter(
+            "api_heures_predites_total", "Heures prédites", registry=self.registre
+        )
+        self.prediction = Histogram(
+            "api_prediction_mw",
+            "Demande prédite (MW)",
+            buckets=(10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000),
+            registry=self.registre,
+        )
+        self.rejets = Counter(
+            "api_rejets_validation_total",
+            "Entrées refusées par champ",
+            ["champ"],
+            registry=self.registre,
+        )
+        self.modele = Gauge(
+            "api_modele_info",
+            "Modèle actuellement servi",
+            ["version"],
+            registry=self.registre,
+        )
+
+
+def route_de(requete):
+    route = requete.scope.get("route")
+    return getattr(route, "path", "non_trouvee")
+
+
+def champ_de(erreur):
+    chemin = [str(e) for e in erreur.get("loc", ()) if not isinstance(e, int)]
+    return chemin[-1] if chemin else "inconnu"
+
+
 def create_app(dossier_modele=None, racine=PROJECT_ROOT):
     etat = {}
+    metriques = Metriques()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -73,6 +144,7 @@ def create_app(dossier_modele=None, racine=PROJECT_ROOT):
             timezone_locale=cfg_ft["timezone_locale"],
             province=cfg_ft["province"],
         )
+        metriques.modele.labels(version=str(version)).set(1)
         logger.info("api_demarrage version=%s variables=%s", version, etat["variables"])
         yield
         logger.info("api_arret")
@@ -82,6 +154,36 @@ def create_app(dossier_modele=None, racine=PROJECT_ROOT):
         version="1.0",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def mesurer(requete: Request, suivant):
+        metriques.en_cours.inc()
+        debut = time.perf_counter()
+        code = 500
+        try:
+            reponse = await suivant(requete)
+            code = reponse.status_code
+            return reponse
+        finally:
+            route = route_de(requete)
+            metriques.en_cours.dec()
+            metriques.latence.labels(route=route).observe(time.perf_counter() - debut)
+            metriques.requetes.labels(
+                route=route, methode=requete.method, code=str(code)
+            ).inc()
+
+    @app.exception_handler(RequestValidationError)
+    async def compter_rejets(requete: Request, exc: RequestValidationError):
+        for champ in sorted({champ_de(e) for e in exc.errors()}):
+            metriques.rejets.labels(champ=champ).inc()
+        logger.warning("rejet_validation erreurs=%d", len(exc.errors()))
+        return await request_validation_exception_handler(requete, exc)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(
+            generate_latest(metriques.registre), media_type=CONTENT_TYPE_LATEST
+        )
 
     @app.get("/health")
     def health():
@@ -95,7 +197,12 @@ def create_app(dossier_modele=None, racine=PROJECT_ROOT):
     def predict(requete: RequetePrevision):
         X = build_features(requete.heures, etat["timezone_locale"], etat["province"])
         modele = etat["modele"]
+        debut = time.perf_counter()
         predictions = modele.predict(align_to_schema(modele, X[etat["variables"]]))
+        metriques.inference.observe(time.perf_counter() - debut)
+        metriques.heures.inc(len(predictions))
+        for valeur in predictions:
+            metriques.prediction.observe(float(valeur))
         logger.info(
             "prediction heures=%d version=%s", len(requete.heures), etat["version"]
         )

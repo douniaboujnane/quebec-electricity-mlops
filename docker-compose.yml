@@ -23,6 +23,20 @@ services:
       retries: 5
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana-oss:12.0.0
     environment:
@@ -42,6 +56,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      prometheus:
+        condition: service_started
     restart: unless-stopped
 
   drift:
@@ -57,3 +73,4 @@ services:
 volumes:
   postgres-data:
   grafana-data:
+  prometheus-data:

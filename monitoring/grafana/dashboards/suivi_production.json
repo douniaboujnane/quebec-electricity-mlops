@@ -6,7 +6,7 @@
   ],
   "timezone": "America/Toronto",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "refresh": "5m",
   "time": {
     "from": "now-14d",
@@ -357,12 +357,12 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "MAE et biais par jour (MW)",
+      "title": "Biais par jour (MW)",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "monitoring-pg"
       },
-      "description": "MAE : erreur absolue moyenne (validation : 547 MW). Biais : prévu − réel ; négatif = le modèle sous-estime.",
+      "description": "Prévu − réel, en moyenne sur le jour. Négatif = le modèle sous-estime la demande.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -379,7 +379,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT jour::timestamp AT TIME ZONE 'America/Toronto' AS time, mae_mw AS \"MAE\", biais_mw AS \"Biais\" FROM evaluation_journaliere ORDER BY 1"
+          "rawSql": "SELECT jour::timestamp AT TIME ZONE 'America/Toronto' AS time, biais_mw AS \"Biais\" FROM evaluation_journaliere ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -389,6 +389,10 @@
           "custom": {
             "drawStyle": "bars",
             "fillOpacity": 60
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
           }
         },
         "overrides": []
@@ -559,7 +563,7 @@
     {
       "id": 9,
       "type": "barchart",
-      "title": "D'où vient l'erreur ? MAE publiée et rejouée (MW)",
+      "title": "D'où vient l'erreur ? MAPE publiée et rejouée",
       "description": "Même modèle, mêmes jours, rejoués avec la température prévue la veille puis avec l'observée. Si l'erreur fond avec l'observée, la météo est en cause ; sinon, c'est le modèle.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -581,13 +585,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT to_char(jour, 'YYYY-MM-DD') AS \"Jour\", mae_publiee AS \"Publiée\", mae_temperature_prevue AS \"Rejouée, température prévue\", mae_temperature_observee AS \"Rejouée, température observée\" FROM attribution_erreur ORDER BY jour"
+          "rawSql": "SELECT to_char(jour, 'YYYY-MM-DD') AS \"Jour\", mape_publiee AS \"Publiée\", mape_temperature_prevue AS \"Rejouée, température prévue\", mape_temperature_observee AS \"Rejouée, température observée\" FROM attribution_erreur ORDER BY jour"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "MW",
-          "decimals": 0,
+          "unit": "percent",
+          "decimals": 2,
           "min": 0,
           "custom": {
             "fillOpacity": 80,

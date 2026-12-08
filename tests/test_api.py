@@ -77,3 +77,55 @@ def test_predict_lag_negatif_refuse(client):
     assert (
         client.post("/predict", json={"heures": [heure(lag=-5.0)]}).status_code == 422
     )
+
+
+def valeur(texte, nom):
+    for ligne in texte.splitlines():
+        if ligne.startswith((nom + " ", nom + "{")):
+            return float(ligne.rsplit(" ", 1)[1])
+    return 0.0
+
+
+@pytest.fixture
+def client_neuf():
+    with TestClient(create_app()) as c:
+        yield c
+
+
+def test_metrics_expose_le_modele_servi(client_neuf):
+    texte = client_neuf.get("/metrics").text
+
+    assert "api_modele_info{version=" in texte
+
+
+def test_metrics_compte_les_predictions(client_neuf):
+    client_neuf.post("/predict", json={"heures": [heure(), heure()]})
+    texte = client_neuf.get("/metrics").text
+
+    assert valeur(texte, "api_heures_predites_total") == 2
+    assert (
+        valeur(texte, 'api_requetes_total{code="200",methode="POST",route="/predict"}')
+        == 1
+    )
+    assert valeur(texte, "api_inference_secondes_count") == 1
+
+
+def test_metrics_compte_les_rejets_par_champ(client_neuf):
+    client_neuf.post("/predict", json={"heures": [heure(temperature=99.0)]})
+    texte = client_neuf.get("/metrics").text
+
+    assert (
+        valeur(texte, 'api_rejets_validation_total{champ="temperature_ponderee"}') == 1
+    )
+    assert (
+        valeur(texte, 'api_requetes_total{code="422",methode="POST",route="/predict"}')
+        == 1
+    )
+
+
+def test_metrics_route_inconnue_regroupee(client_neuf):
+    client_neuf.get("/nimporte/quoi")
+    texte = client_neuf.get("/metrics").text
+
+    assert 'route="non_trouvee"' in texte
+    assert "/nimporte" not in texte

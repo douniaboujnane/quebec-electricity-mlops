@@ -1,0 +1,56 @@
+groups:
+  - name: enregistrements
+    rules:
+      - record: api:requetes:debit5m
+        expr: sum by (route, code) (rate(api_requetes_total[5m]))
+
+      - record: api:erreurs_serveur:ratio5m
+        expr: (sum(rate(api_requetes_total{code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(api_requetes_total[5m])), 1e-9)
+
+      - record: api:rejets_validation:ratio5m
+        expr: sum(rate(api_requetes_total{route="/predict",code="422"}[5m])) / clamp_min(sum(rate(api_requetes_total{route="/predict"}[5m])), 1e-9)
+
+      - record: api:latence_predict:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(api_latence_secondes_bucket{route="/predict"}[5m])))
+
+  - name: alertes
+    rules:
+      - alert: APIIndisponible
+        expr: up{job="api"} == 0
+        for: 1m
+        labels:
+          severite: critique
+        annotations:
+          resume: "L'API de prévision ne répond plus"
+
+      - alert: TauxErreursServeurEleve
+        expr: api:erreurs_serveur:ratio5m > 0.05
+        for: 5m
+        labels:
+          severite: critique
+        annotations:
+          resume: "Plus de 5 % de réponses 5xx"
+
+      - alert: LatencePredictionElevee
+        expr: api:latence_predict:p95_5m > 0.25
+        for: 5m
+        labels:
+          severite: avertissement
+        annotations:
+          resume: "Latence p95 de /predict au-dessus de 250 ms"
+
+      - alert: TauxRejetsValidationEleve
+        expr: api:rejets_validation:ratio5m > 0.20
+        for: 10m
+        labels:
+          severite: avertissement
+        annotations:
+          resume: "Plus de 20 % des requêtes /predict refusées (422)"
+
+      - alert: PrevisionHorsPlage
+        expr: sum(rate(api_prediction_mw_bucket{le="10000"}[15m])) + (sum(rate(api_prediction_mw_count[15m])) - sum(rate(api_prediction_mw_bucket{le="45000"}[15m]))) > 0
+        for: 15m
+        labels:
+          severite: avertissement
+        annotations:
+          resume: "Le modèle prédit des demandes hors de 10 000 à 45 000 MW"
